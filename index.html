@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Hidden Trust Tax — Zomato Product Teardown</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,700;1,9..40,300&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --red:    #E23744;
+    --red-dk: #C0202E;
+    --red-lt: #FFF0F1;
+    --red-md: #FFDEE1;
+    --ink:    #111111;
+    --ink2:   #444444;
+    --ink3:   #888888;
+    --bg:     #FAFAFA;
+    --white:  #FFFFFF;
+    --line:   #EBEBEB;
+    --grn:    #15803D;
+    --grn-lt: #F0FFF6;
+    --amb:    #B45309;
+    --amb-lt: #FFFBEB;
+    --blu:    #1D4ED8;
+    --blu-lt: #EFF6FF;
+  }
+
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    font-family: 'DM Sans', system-ui, sans-serif;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #deck {
+    position: relative;
+    width: 100vw; height: 100vh;
+    overflow: hidden;
+  }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    width: 100%; height: 100%;
+    display: flex;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.5s cubic-bezier(0.4,0,0.2,1),
+                transform 0.5s cubic-bezier(0.4,0,0.2,1);
+    transform: translateX(60px);
+  }
+  .slide.active { opacity: 1; pointer-events: all; transform: translateX(0); }
+  .slide.exit-left { opacity: 0; transform: translateX(-60px); pointer-events: none; }
+
+  /* ── Two-column layout ── */
+  .col-left {
+    width: 38%; height: 100%;
+    padding: 52px 40px 52px 52px;
+    display: flex; flex-direction: column; justify-content: center;
+    background: var(--white);
+    border-right: 1px solid var(--line);
+    overflow: hidden;
+  }
+  .col-right {
+    width: 62%; height: 100%;
+    padding: 52px 52px 52px 48px;
+    display: flex; flex-direction: column; justify-content: center;
+    background: var(--bg);
+    overflow: hidden;
+  }
+
+  /* ── Title slide ── */
+  .slide.title-slide {
+    background: var(--ink);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+  .t-eyebrow {
+    font-size: 11px; font-weight: 700; letter-spacing: 3px;
+    text-transform: uppercase; color: var(--red); margin-bottom: 20px;
+  }
+  .t-headline {
+    font-family: 'DM Serif Display', serif;
+    font-size: 76px; color: var(--white);
+    line-height: 1.0; margin-bottom: 18px; font-weight: 400;
+  }
+  .t-headline span { color: var(--red); }
+  .t-sub {
+    font-size: 18px; color: rgba(255,255,255,0.45);
+    margin-bottom: 52px; font-weight: 300; max-width: 500px;
+  }
+  .t-meta {
+    display: flex; gap: 40px; justify-content: center; margin-bottom: 52px;
+  }
+  .t-meta-item .m-val {
+    font-family: 'DM Serif Display', serif;
+    font-size: 30px; color: var(--white); margin-bottom: 3px;
+  }
+  .t-meta-item .m-label { font-size: 11px; color: rgba(255,255,255,0.35); letter-spacing: 1px; }
+  .t-author { font-size: 12px; color: rgba(255,255,255,0.28); letter-spacing: 0.5px; }
+  .title-bg-circle {
+    position: absolute; border-radius: 50%;
+    background: var(--red); opacity: 0.06; pointer-events: none;
+  }
+
+  /* ── Left col type ── */
+  .slide-label {
+    font-size: 10px; font-weight: 700; letter-spacing: 2.5px;
+    text-transform: uppercase; color: var(--red); margin-bottom: 18px;
+  }
+  .slide-context {
+    font-size: 14px; line-height: 1.8; color: var(--ink2); font-weight: 300;
+  }
+  .slide-context strong { font-weight: 600; color: var(--ink); }
+  .slide-context p + p { margin-top: 12px; }
+
+  /* ── Right col type ── */
+  .slide-headline {
+    font-family: 'DM Serif Display', serif;
+    font-size: 44px; line-height: 1.12;
+    color: var(--ink); margin-bottom: 24px; font-weight: 400;
+  }
+  .slide-headline em { color: var(--red); font-style: italic; }
+
+  /* ── Quote block ── */
+  .quote-block {
+    border-left: 3px solid var(--red);
+    padding: 14px 20px;
+    margin: 14px 0;
+    background: var(--red-lt);
+    border-radius: 0 10px 10px 0;
+    font-size: 16px; color: var(--ink);
+    font-style: italic; line-height: 1.6;
+  }
+  .quote-block strong { font-style: normal; color: var(--red); }
+
+  /* ── Insight line ── */
+  .insight-line {
+    font-family: 'DM Serif Display', serif;
+    font-size: 19px; line-height: 1.5;
+    color: var(--ink); font-style: italic;
+    border-left: 3px solid var(--grn);
+    padding: 12px 18px;
+    background: var(--grn-lt);
+    border-radius: 0 10px 10px 0;
+    margin: 16px 0;
+  }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--white); border: 1px solid var(--line);
+    border-radius: 12px; padding: 18px 22px;
+    margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+  }
+  .card.red { background: var(--red-lt); border-color: var(--red-md); }
+  .card.green { background: var(--grn-lt); border-color: #BBF7D0; }
+  .card.amber { background: var(--amb-lt); border-color: #FDE68A; }
+  .card.blue { background: var(--blu-lt); border-color: #BFDBFE; }
+  .card-label {
+    font-size: 10px; font-weight: 700; letter-spacing: 2px;
+    text-transform: uppercase; margin-bottom: 8px;
+  }
+  .card.red .card-label { color: var(--red); }
+  .card.green .card-label { color: var(--grn); }
+  .card.amber .card-label { color: var(--amb); }
+  .card.blue .card-label { color: var(--blu); }
+  .card-body { font-size: 14px; line-height: 1.65; color: var(--ink2); }
+  .card-body strong { color: var(--ink); }
+
+  /* ── Stat boxes ── */
+  .stat-row { display: flex; gap: 14px; margin-bottom: 20px; }
+  .stat-box {
+    flex: 1; background: var(--white); border: 1px solid var(--line);
+    border-radius: 12px; padding: 16px 18px; box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+  }
+  .stat-num {
+    font-family: 'DM Serif Display', serif;
+    font-size: 34px; color: var(--red); line-height: 1; margin-bottom: 4px;
+  }
+  .stat-label { font-size: 11px; color: var(--ink3); line-height: 1.4; }
+
+  /* ── Tables ── */
+  .mini-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+  .mini-table th {
+    background: var(--ink); color: var(--white);
+    padding: 9px 12px; text-align: left;
+    font-weight: 600; font-size: 11px; letter-spacing: 0.5px;
+  }
+  .mini-table th:first-child { border-radius: 6px 0 0 0; }
+  .mini-table th:last-child { border-radius: 0 6px 0 0; }
+  .mini-table td {
+    padding: 9px 12px; border-bottom: 1px solid var(--line);
+    color: var(--ink2); vertical-align: top; line-height: 1.5;
+  }
+  .mini-table tr:nth-child(even) td { background: var(--bg); }
+  .mini-table tr:last-child td { border-bottom: none; }
+  .mini-table td strong { color: var(--ink); font-weight: 600; }
+  .mini-table td.green { color: var(--grn); font-weight: 600; }
+  .mini-table td.red-t { color: var(--red); font-weight: 600; }
+
+  /* ── Chips ── */
+  .chip {
+    display: inline-block; padding: 4px 10px; border-radius: 20px;
+    font-size: 11px; font-weight: 600; letter-spacing: 0.5px;
+    margin-right: 6px; margin-bottom: 4px;
+  }
+  .chip.red { background: var(--red-lt); color: var(--red); }
+  .chip.green { background: var(--grn-lt); color: var(--grn); }
+  .chip.blue { background: var(--blu-lt); color: var(--blu); }
+  .chip.amber { background: var(--amb-lt); color: var(--amb); }
+
+  /* ── Tier pills ── */
+  .tier-row { display: flex; gap: 10px; margin-bottom: 12px; }
+  .tier-pill { flex: 1; border-radius: 10px; padding: 13px 15px; border: 1px solid var(--line); }
+  .tier-pill .tier-name {
+    font-size: 11px; font-weight: 700; letter-spacing: 1px;
+    text-transform: uppercase; margin-bottom: 5px;
+  }
+  .tier-pill .tier-detail { font-size: 13px; color: var(--ink2); line-height: 1.5; }
+  .tier-pill.t1 { background: var(--grn-lt); border-color: #BBF7D0; }
+  .tier-pill.t1 .tier-name { color: var(--grn); }
+  .tier-pill.t2 { background: var(--amb-lt); border-color: #FDE68A; }
+  .tier-pill.t2 .tier-name { color: var(--amb); }
+  .tier-pill.t3 { background: var(--bg); }
+  .tier-pill.t3 .tier-name { color: var(--ink3); }
+
+  /* ── Compare cols ── */
+  .compare-row { display: flex; gap: 12px; margin-bottom: 12px; }
+  .compare-col { flex: 1; border-radius: 10px; padding: 15px 17px; border: 1px solid var(--line); }
+  .compare-col.left-c { background: var(--red-lt); border-color: var(--red-md); }
+  .compare-col.right-c { background: var(--grn-lt); border-color: #BBF7D0; }
+  .compare-col .c-label {
+    font-size: 10px; font-weight: 700; letter-spacing: 2px;
+    text-transform: uppercase; margin-bottom: 8px;
+  }
+  .compare-col.left-c .c-label { color: var(--red); }
+  .compare-col.right-c .c-label { color: var(--grn); }
+  .compare-col .c-body { font-size: 13px; color: var(--ink2); line-height: 1.6; }
+  .compare-col .c-body strong { color: var(--ink); }
+
+  /* ── Phase list ── */
+  .phase-list { display: flex; flex-direction: column; gap: 10px; }
+  .phase-item { display: flex; gap: 13px; align-items: flex-start; }
+  .phase-dot {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: var(--red); color: var(--white);
+    font-size: 11px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; margin-top: 2px;
+  }
+  .phase-text { font-size: 14px; color: var(--ink2); line-height: 1.55; }
+  .phase-text strong { color: var(--ink); }
+
+  /* ── Badge demo ── */
+  .badge-demo {
+    background: var(--white); border: 1px solid var(--line);
+    border-radius: 14px; padding: 18px;
+    margin-bottom: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+  }
+  .badge-tag {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: var(--grn-lt); border: 1px solid #BBF7D0;
+    color: var(--grn); font-size: 11px; font-weight: 700;
+    padding: 4px 10px; border-radius: 20px;
+    margin-bottom: 10px; letter-spacing: 0.5px;
+  }
+  .badge-tag::before { content: '✓'; font-size: 10px; }
+  .badge-rest-name { font-size: 16px; font-weight: 700; color: var(--ink); margin-bottom: 2px; }
+  .badge-rest-meta { font-size: 12px; color: var(--ink3); margin-bottom: 10px; }
+  .badge-price-row { display: flex; justify-content: space-between; align-items: center; }
+  .badge-dish { font-size: 13px; color: var(--ink2); }
+  .badge-price { font-size: 15px; font-weight: 700; color: var(--ink); }
+  .badge-microcopy {
+    background: var(--grn-lt); border-left: 3px solid var(--grn);
+    padding: 9px 13px; border-radius: 0 8px 8px 0;
+    font-size: 12px; color: var(--grn); font-weight: 500; margin-top: 10px;
+  }
+
+  /* ── UX Flow steps ── */
+  .ux-flow { display: flex; flex-direction: column; gap: 10px; }
+  .ux-step {
+    display: flex; gap: 14px; align-items: flex-start;
+    background: var(--white); border: 1px solid var(--line);
+    border-radius: 10px; padding: 13px 16px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.03);
+  }
+  .ux-step-num {
+    width: 26px; height: 26px; border-radius: 50%;
+    background: var(--grn); color: var(--white);
+    font-size: 11px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; margin-top: 1px;
+  }
+  .ux-step-content { flex: 1; }
+  .ux-step-title { font-size: 14px; font-weight: 600; color: var(--ink); margin-bottom: 2px; }
+  .ux-step-detail { font-size: 12px; color: var(--ink3); line-height: 1.5; }
+
+  /* ── UX principle list ── */
+  .ux-principle {
+    display: flex; flex-direction: column; gap: 10px; margin-top: 4px;
+  }
+  .ux-principle-item {
+    padding: 11px 16px;
+    background: var(--white); border-left: 3px solid var(--grn);
+    border-radius: 0 8px 8px 0;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.03);
+  }
+  .ux-principle-title { font-size: 13px; font-weight: 700; color: var(--ink); margin-bottom: 3px; }
+  .ux-principle-body { font-size: 12px; color: var(--ink3); line-height: 1.5; }
+
+  /* ── LTV comparison ── */
+  .ltv-row { display: flex; gap: 12px; margin-bottom: 14px; }
+  .ltv-box {
+    flex: 1; border-radius: 12px; padding: 18px 20px;
+    border: 1px solid var(--line);
+  }
+  .ltv-box.bad { background: var(--red-lt); border-color: var(--red-md); }
+  .ltv-box.good { background: var(--grn-lt); border-color: #BBF7D0; }
+  .ltv-label {
+    font-size: 10px; font-weight: 700; letter-spacing: 2px;
+    text-transform: uppercase; margin-bottom: 10px;
+  }
+  .ltv-box.bad .ltv-label { color: var(--red); }
+  .ltv-box.good .ltv-label { color: var(--grn); }
+  .ltv-num {
+    font-family: 'DM Serif Display', serif;
+    font-size: 38px; line-height: 1; margin-bottom: 6px;
+  }
+  .ltv-box.bad .ltv-num { color: var(--red); }
+  .ltv-box.good .ltv-num { color: var(--grn); }
+  .ltv-detail { font-size: 12px; color: var(--ink2); line-height: 1.5; }
+
+  /* ── Trade callout ── */
+  .trade-line {
+    font-family: 'DM Serif Display', serif;
+    font-size: 20px; line-height: 1.4; color: var(--ink);
+    border: 2px solid var(--amb);
+    border-radius: 10px; padding: 16px 20px;
+    background: var(--amb-lt); margin-bottom: 14px;
+  }
+  .trade-line em { color: var(--amb); font-style: italic; }
+
+  /* ── Bullet list ── */
+  .bullet-list { list-style: none; display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+  .bullet-list li {
+    display: flex; align-items: flex-start; gap: 11px;
+    font-size: 14px; line-height: 1.6; color: var(--ink2);
+  }
+  .bullet-list li::before {
+    content: ''; flex-shrink: 0;
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--red); margin-top: 8px;
+  }
+  .bullet-list li strong { color: var(--ink); font-weight: 600; }
+
+  /* ── Estimates disclaimer ── */
+  .disclaimer {
+    font-size: 10px; color: var(--ink3); letter-spacing: 0.5px;
+    margin-top: 8px; font-style: italic;
+  }
+
+  /* ── Navigation ── */
+  #nav {
+    position: fixed; bottom: 28px; left: 50%;
+    transform: translateX(-50%);
+    display: flex; align-items: center; gap: 14px;
+    z-index: 100;
+    background: rgba(255,255,255,0.93);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--line);
+    border-radius: 40px; padding: 9px 18px;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.09);
+  }
+  .nav-btn {
+    width: 34px; height: 34px; border-radius: 50%;
+    border: 1px solid var(--line); background: var(--white);
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    color: var(--ink); font-size: 15px;
+    transition: all 0.2s; user-select: none;
+  }
+  .nav-btn:hover { background: var(--red); color: var(--white); border-color: var(--red); transform: scale(1.05); }
+  .nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+  .nav-btn:disabled:hover { background: var(--white); color: var(--ink); border-color: var(--line); transform: none; }
+  #dots { display: flex; gap: 6px; align-items: center; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--line); cursor: pointer; transition: all 0.25s; }
+  .dot.active { background: var(--red); width: 18px; border-radius: 3px; }
+  #slide-counter { font-size: 12px; color: var(--ink3); min-width: 36px; text-align: center; font-weight: 500; }
+
+  /* ── Chrome ── */
+  #progress {
+    position: fixed; top: 0; left: 0; height: 3px;
+    background: var(--red); transition: width 0.5s cubic-bezier(0.4,0,0.2,1);
+    z-index: 200; border-radius: 0 2px 2px 0;
+  }
+  #slide-badge {
+    position: fixed; top: 22px; left: 26px;
+    font-size: 10px; font-weight: 700; letter-spacing: 2px;
+    text-transform: uppercase; color: var(--red); z-index: 100; opacity: 0.6;
+  }
+  #hint {
+    position: fixed; top: 22px; right: 26px;
+    font-size: 11px; color: var(--ink3);
+    display: flex; align-items: center; gap: 5px; z-index: 100;
+  }
+  .key {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 19px; height: 19px; border: 1px solid var(--line);
+    border-radius: 4px; font-size: 11px; color: var(--ink2); background: var(--white);
+  }
+
+  @media (max-width: 900px) {
+    .col-left { width: 40%; padding: 36px 26px 36px 30px; }
+    .col-right { width: 60%; padding: 36px 30px 36px 26px; }
+    .slide-headline { font-size: 32px; }
+    .t-headline { font-size: 48px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="progress"></div>
+<div id="slide-badge">Product Teardown · Zomato</div>
+<div id="hint"><span class="key">←</span><span class="key">→</span> navigate</div>
+
+<div id="deck">
+
+  <!-- ═══ SLIDE 1 — TITLE ═══ -->
+  <div class="slide title-slide active" data-index="0">
+    <div class="title-bg-circle" style="width:640px;height:640px;top:-220px;right:-160px;"></div>
+    <div class="title-bg-circle" style="width:320px;height:320px;bottom:-90px;left:-70px;"></div>
+    <div class="t-eyebrow">Product Teardown · Zomato · 2025</div>
+    <div class="t-headline">The Hidden<br><span>Trust Tax</span></div>
+    <div class="t-sub">Why nearby users abandon Zomato — and how to fix it</div>
+    <div class="t-meta">
+      <div class="t-meta-item"><div class="m-val">35%</div><div class="m-label">Cart Abandonment</div></div>
+      <div class="t-meta-item"><div class="m-val">₹500+</div><div class="m-label">Re-acquisition Cost</div></div>
+      <div class="t-meta-item"><div class="m-val">3-sided</div><div class="m-label">Incentive Fix</div></div>
+    </div>
+    <div class="t-author">Navodya · Aspiring Product Manager · B.Tech CS, GGSIPU 2026</div>
+  </div>
+
+  <!-- ═══ SLIDE 2 — PROBLEM ═══ -->
+  <div class="slide" data-index="1">
+    <div class="col-left">
+      <div class="slide-label">02 · The Problem</div>
+      <div class="slide-context">
+        <p>Zomato is India's leading food delivery app. Millions of users open it daily to order from nearby restaurants.</p>
+        <p>A significant portion add items to cart — then leave without ordering. One reason is invisible to standard analytics: <strong>price mismatch.</strong></p>
+        <p>Nearby users who recognise an inflated price don't just skip one order. They stop trusting the entire platform.</p>
+      </div>
+    </div>
+    <div class="col-right">
+      <div class="slide-label">The trust-breaking moment</div>
+      <div class="slide-headline">A user adds food<br>to cart. Sees the<br>price. <em>Leaves.</em></div>
+      <div class="quote-block">
+        "If I've seen the real menu price, I will <strong>never trust your app price again.</strong>"
+      </div>
+      <div class="card">
+        <div class="card-label">The exact moment</div>
+        <div class="card-body">Restaurant down the street: Paneer Butter Masala <strong>₹180</strong><br>Same dish on Zomato: <strong>₹240</strong><br><br>User knows the real price. Cart abandoned. Trust broken — permanently.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ SLIDE 3 — WHY IT MATTERS ═══ -->
+  <div class="slide" data-index="2">
+    <div class="col-left">
+      <div class="slide-label">03 · Business Impact</div>
+      <div class="slide-context">
+        <p>Cart abandonment is visible. <strong>Silent churn is not.</strong> Users who stop ordering without explanation never appear in refund or complaint data.</p>
+        <p>The platform is losing revenue it cannot directly attribute — from its <strong>highest-LTV segment: nearby, repeat users.</strong></p>
+      </div>
+    </div>
+    <div class="col-right">
+      <div class="slide-label">The scale of the problem</div>
+      <div class="stat-row">
+        <div class="stat-box"><div class="stat-num">35%</div><div class="stat-label">Cart abandonment rate (industry)</div></div>
+        <div class="stat-box"><div class="stat-num">~30%</div><div class="stat-label">Driven by price mismatch</div></div>
+        <div class="stat-box"><div class="stat-num">₹500+</div><div class="stat-label">Re-acquisition cost per churned user</div></div>
+      </div>
+      <div class="slide-headline" style="font-size:28px;margin-bottom:16px;">Every churned nearby user costs more to win back than the commission saved.</div>
+      <div class="card amber">
+        <div class="card-label">The compounding damage</div>
+        <div class="card-body">One inflated price → "Zomato is expensive" mental model → <strong>every future session starts with lower intent</strong> → silent churn.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ SLIDE 4 — USER BEHAVIOUR ═══ -->
+  <div class="slide" data-index="3">
+    <div class="col-left">
+      <div class="slide-label">04 · User Behaviour</div>
+      <div class="slide-context">
+        <p>The <strong>nearby user</strong> is both the most vulnerable and the most valuable segment. They order frequently, know local prices, and have the highest LTV potential.</p>
+        <p>They are also the first to detect inflation — and the first to leave when they do.</p>
+      </div>
+    </div>
+    <div class="col-right">
+      <div class="slide-label">Who is most affected</div>
+      <table class="mini-table">
+        <tr><th>Segment</th><th>Behaviour</th><th>Drop trigger</th></tr>
+        <tr>
+          <td><strong>Nearby user (0–2 km)</strong></td>
+          <td>Orders from restaurants they've visited in person</td>
+          <td class="red-t">Has menu price in memory. Sees mismatch. Leaves.</td>
+        </tr>
+        <tr>
+          <td><strong>Price-sensitive urban user</strong></td>
+          <td>Tracks total cart value carefully</td>
+          <td class="red-t">Inflation + platform fee + delivery = too expensive</td>
+        </tr>
+        <tr>
+          <td><strong>Occasional user</strong></td>
+          <td>1–2 orders/month. Each experience sets expectation.</td>
+          <td class="red-t">One bad experience reduces future frequency</td>
+        </tr>
+      </table>
+      <div class="card blue" style="margin-top:14px;">
+        <div class="card-label">Core job-to-be-done</div>
+        <div class="card-body"><strong>"I want to order food I trust is priced fairly."</strong><br>Not cheaper. Not discounted. Just honest.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ SLIDE 5 — ROOT CAUSE ═══ -->
+  <div class="slide" data-index="4">
+    <div class="col-left">
+      <div class="slide-label">05 · Root Cause</div>
+      <div class="slide-context">
+        <p>Restaurants are not being greedy. They are responding rationally to a structural incentive.</p>
+        <p>Zomato's flat 23% commission applies regardless of the user's distance. Restaurants with 15–20% net margins cannot absorb it — so they inflate prices <strong>uniformly for all users.</strong></p>
+        <p>The 300m user knows the real price. The 8km user doesn't. Only one of them leaves.</p>
+      </div>
+    </div>
+    <div class="col-right">
+      <div class="slide-label">The incentive trap</div>
+      <div class="slide-headline">The commission model<br>is <em>distance-blind.</em><br>The pricing problem<br>is not.</div>
+      <table class="mini-table" style="margin-top:16px;">
+        <tr><th>Party</th><th>Goal</th><th>Result</th></tr>
+        <tr><td><strong>Restaurant</strong></td><td>Protect margin after commission</td><td class="red-t">Inflates price 20–30%</td></tr>
+        <tr><td><strong>Nearby user</strong></td><td>Pay a fair, familiar price</td><td class="red-t">Sees mismatch, abandons</td></tr>
+        <tr><td><strong>Zomato</strong></td><td>Maximise GMV</td><td class="red-t">Loses highest-LTV segment silently</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- ═══ SLIDE 6 — KEY INSIGHT ═══ -->
+  <div class="slide" data-index="5">
+    <div class="col-left">
+      <div class="slide-label">06 · Key Insight</div>
+      <div class="slide-context">
+        <p>Most fixes address the surface: better fee breakdowns, promotional discounts, "value" labels.</p>
+        <p>None work because they don't change the underlying incentive.</p>
+        <p>The durable fix removes the <strong>reason restaurants inflate</strong> — for a specific, addressable segment. That segment is at the restaurant's doorstep.</p>
+      </div>
+    </div>
+    <div class="col-right">
+      <div class="slide-label">The insight that changes everything</div>
+      <div class="quote-block">Restaurants inflate prices because they <em>have to</em> — not because they want to. Remove the commission pressure for nearby users, and the inflation disappears.</div>
+      <div class="slide-headline" style="font-size:32px; margin-top:18px;">Reduce commission<br>where users <em>already know</em><br>the real price.<br>The order completes.</div>
+      <div class="chip red">Structural fix</div>
+      <div class="chip green">Not a band-aid</div>
+      <div class="chip blue">Three-sided value</div>
+    </div>
+  </div>
+
+  <!-- ═══ SLIDE 7 — SOLUTION ═══ -->
+  <div class="slide" data-index="6">
+    <div class="col-left">
+      <div class="slide-label">07 · Solution</div>
+      <div class="slide-context">
+        <p>The <strong>Local Price Program (LPP)</strong> is a voluntary opt-in for restaurant partners.</p>
+        <p>Restaurants upload their physical menu. Zomato validates, reduces commission for nearby users. Restaurant lists at menu price — without hurting their margin.</p>
+        <p>User sees a verified price. The order completes. All three parties win.</p>
+      </div>
+    </div>
+    <div class="col-right">
+      <div class="slide-label">Local Price Program</div>
+      <div class="slide-headline" style="font-size:34px;">Menu-verified pricing<br>for nearby users,<br>backed by a reduced<br><em>commission deal.</em></div>
+      <div class="card green">
+        <div class="card-label">What each party gives → gets</div>
+        <div class="card-body">
+          <strong>Restaurant:</strong> uploads menu + lists at menu price → more completed local orders<br>
+          <strong>Zomato:</strong> reduces commission to ~10% for Tier 1 → recovers abandoned carts<br>
+          <strong>User:</strong> nothing → sees an honest price, places the order
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ SLIDE 8 — HOW IT WORKS ═══ -->
+  <div class="slide" data-index="7">
+    <div class="col-left">
+      <div class="slide-label">08 · How It Works</div>
+      <div class="slide-context">
+        <p>Three-tier proximity model. The fix is targeted at Tier 1 — where the trust problem lives. Tiers 2 and 3 remain completely unchanged.</p>
+        <p>In-app, users see a <strong>"Verified Local Price" badge.</strong> No tier mechanics exposed. They just see that the price is honest.</p>
+      </div>
+    </div>
+    <div class="col-right">
+      <div class="slide-label">The three-tier model</div>
+      <div class="tier-row">
+        <div class="tier-pill t1">
+          <div class="tier-name">Tier 1 · 0–2 km</div>
+          <div class="tier-detail">Menu price. Commission ~10%. Platform fee waived. <strong>Verified badge shown.</strong></div>
+        </div>
+      </div>
+      <div class="tier-row">
+        <div class="tier-pill t2">
+          <div class="tier-name">Tier 2 · 2–5 km</div>
+          <div class="tier-detail">Standard pricing. Existing commission. No change.</div>
+        </div>
+      </div>
+      <div class="tier-row">
+        <div class="tier-pill t3">
+          <div class="tier-name">Tier 3 · 5+ km</div>
+          <div class="tier-detail">Full commission. Standard fees. No change.</div>
+        </div>
+      </div>
+      <div class="badge-demo" style="margin-top:6px;">
+        <div class="badge-tag">Verified Local Price</div>
+        <div class="badge-rest-name">Sharma Da Dhaba</div>
+        <div class="badge-rest-meta">North Indian · 1.2 km · 4.3 ★</div>
+        <div class="badge-price-row">
+          <span class="badge-dish">Paneer Butter Masala</span>
+          <span class="badge-price">₹180</span>
+        </div>
+        <div class="badge-microcopy">Prices match the restaurant's in-store menu. No markup.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ SLIDE 9 — UX FLOW (NEW) ═══ -->
+  <div class="slide" data-index="8">
+    <div class="col-left">
+      <div class="slide-label">09 · User Experience Flow</div>
+      <div class="slide-context">
+        <p>The intervention happens across five moments — each designed to pre-empt doubt before it forms.</p>
+        <p>The design principle: <strong>certainty over explanation.</strong> The badge doesn't explain why prices are fair. It simply signals that they are — removing the need to question.</p>
+      </div>
+      <div class="insight-line">
+        "Trust is not built by explaining pricing. It is built by removing the need to question it."
+      </div>
+    </div>
+    <div class="col-right">
+      <div class="slide-label">The five-moment trust journey</div>
+      <div class="ux-flow">
+        <div class="ux-step">
+          <div class="ux-step-num">1</div>
+          <div class="ux-step-content">
+            <div class="ux-step-title">Opens app → sees "Verified Local Price" badge</div>
+            <div class="ux-step-detail">No explanation needed. Green badge registers as a trust signal instantly.</div>
+          </div>
+        </div>
+        <div class="ux-step">
+          <div class="ux-step-num">2</div>
+          <div class="ux-step-content">
+            <div class="ux-step-title">Taps badge → tooltip appears</div>
+            <div class="ux-step-detail">"This restaurant's prices match their in-store menu for customers nearby." Curiosity satisfied.</div>
+          </div>
+        </div>
+        <div class="ux-step">
+          <div class="ux-step-num">3</div>
+          <div class="ux-step-content">
+            <div class="ux-step-title">Opens menu → sees consistent prices</div>
+            <div class="ux-step-detail">Green tick on every dish. User recognises the number. Price anxiety: gone.</div>
+          </div>
+        </div>
+        <div class="ux-step">
+          <div class="ux-step-num">4</div>
+          <div class="ux-step-content">
+            <div class="ux-step-title">Reaches cart → reassurance message</div>
+            <div class="ux-step-detail">"You're seeing verified local prices — no platform markup on this order." Hesitation pre-empted.</div>
+          </div>
+        </div>
+        <div class="ux-step">
+          <div class="ux-step-num">5</div>
+          <div class="ux-step-content">
+            <div class="ux-step-title">Places order → post-order reinforcement</div>
+            <div class="ux-step-detail">"You saved ~₹X vs standard delivery pricing." New mental model formed. Next session starts with higher intent.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ SLIDE 10 — UX PRINCIPLES (upgraded) ═══ -->
+  <div class="slide" data-index="9">
+    <div class="col-left">
+      <div class="slide-label">10 · UX Principles</div>
+      <div class="slide-context">
+        <p>Three design decisions make this work psychologically — each targeting a specific failure mode in the current experience.</p>
+        <p>None require major engineering. The badge and cart microcopy are <strong>~3 days of frontend work.</strong></p>
+      </div>
+    </div>
+    <div class="col-right">
+      <div class="slide-label">How trust is engineered</div>
+      <div class="ux-principle">
+        <div class="ux-principle-item">
+          <div class="ux-principle-title">Badge = Trust Shortcut</div>
+          <div class="ux-principle-body">"Verified Local Price" removes the need to question pricing. Certainty pre-empts doubt — don't explain the mechanics, just signal the outcome. Exposing tier logic creates "why does my friend see a different price?" — a PR liability.</div>
+        </div>
+        <div class="ux-principle-item">
+          <div class="ux-principle-title">Cart Microcopy = Anxiety Killer</div>
+          <div class="ux-principle-body">"No markup" message appears at the exact moment abandonment happens. Intervening after the user has decided to leave is too late. The microcopy acts before the hesitation forms.</div>
+        </div>
+        <div class="ux-principle-item">
+          <div class="ux-principle-title">Post-Order Reinforcement = Mental Model Reset</div>
+          <div class="ux-principle-body">"You saved ~₹X" creates a positive data point. The user's mental label shifts from "Zomato is expensive" to "Zomato is honest when I'm nearby." Next session starts differently.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ SLIDE 11 — MVP ═══ -->
+  <div class="slide" data-index="10">
+    <div class="col-left">
+      <div class="slide-label">11 · MVP Approach</div>
+      <div class="slide-context">
+        <p><strong>Hypothesis to test:</strong> Does a verified menu price increase checkout completion for nearby users?</p>
+        <p>Everything in the MVP is chosen to validate this — and nothing else. OCR, dynamic boundaries, and loyalty layers are Phase 2.</p>
+      </div>
+    </div>
+    <div class="col-right">
+      <div class="slide-label">Phase 1 — 8 weeks, minimal build</div>
+      <div class="slide-headline" style="font-size:28px;">Test the hypothesis<br>before building<br>the system.</div>
+      <div class="phase-list" style="margin-top:8px;">
+        <div class="phase-item">
+          <div class="phase-dot">1</div>
+          <div class="phase-text"><strong>10–15 opt-in restaurants</strong> per locality. Delhi NCR + Bengaluru.</div>
+        </div>
+        <div class="phase-item">
+          <div class="phase-dot">2</div>
+          <div class="phase-text"><strong>Manual menu upload</strong> — no OCR. Owner confirms, ops validates.</div>
+        </div>
+        <div class="phase-item">
+          <div class="phase-dot">3</div>
+          <div class="phase-text"><strong>Side-letter commission agreement</strong> — no system changes. Legal: 2 weeks.</div>
+        </div>
+        <div class="phase-item">
+          <div class="phase-dot">4</div>
+          <div class="phase-text"><strong>Badge + 1 line of cart microcopy</strong> — ~3 days engineering.</div>
+        </div>
+        <div class="phase-item">
+          <div class="phase-dot">5</div>
+          <div class="phase-text"><strong>Tier 1 only.</strong> Measure checkout completion vs matched control group.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ SLIDE 12 — BUSINESS IMPACT ═══ -->
+  <div class="slide" data-index="11">
+    <div class="col-left">
+      <div class="slide-label">12 · Business Impact</div>
+      <div class="slide-context">
+        <p>Per-order revenue drops in Tier 1. That is the honest truth and the deliberate trade.</p>
+        <p>The bet: users who would have churned permanently instead stay and order 3× a month. The math works — and quickly.</p>
+        <p class="disclaimer">* Illustrative estimates based on industry benchmarks</p>
+      </div>
+    </div>
+    <div class="col-right">
+      <div class="slide-label">The economics</div>
+      <div class="trade-line">
+        We are trading <em>margin per order</em> for <em>lifetime value per user.</em>
+      </div>
+      <div class="compare-row">
+        <div class="compare-col left-c">
+          <div class="c-label">Status Quo</div>
+          <div class="c-body">
+            ₹300 × 23% = <strong>₹69/order</strong><br>
+            65 orders complete per 100 carts<br>
+            Effective: <strong>₹4,485 per 100 carts</strong><br>
+            + silent churn on abandoned users
+          </div>
+        </div>
+        <div class="compare-col right-c">
+          <div class="c-label">With LPP Tier 1</div>
+          <div class="c-body">
+            ₹270 × 10% = <strong>₹27/order</strong><br>
+            82 orders complete per 100 carts<br>
+            Effective: <strong>₹2,214 per 100 carts</strong><br>
+            + retention on high-LTV users
+          </div>
+        </div>
+      </div>
+      <div class="ltv-row">
+        <div class="ltv-box bad">
+          <div class="ltv-label">Churned user</div>
+          <div class="ltv-num">₹0</div>
+          <div class="ltv-detail">0 orders/month<br>+ ₹300–600 re-acq cost</div>
+        </div>
+        <div class="ltv-box good">
+          <div class="ltv-label">Retained user (LPP)</div>
+          <div class="ltv-num">₹972</div>
+          <div class="ltv-detail">3× orders/month × ₹27<br>= ₹81/month → ₹972/year</div>
+        </div>
+      </div>
+      <div class="card green" style="margin-top:0;">
+        <div class="card-body"><strong>Payback on commission reduction: ~1 month</strong> of retained ordering. One recovered high-frequency user covers the commission relief many times over.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ SLIDE 13 — RISKS ═══ -->
+  <div class="slide" data-index="12">
+    <div class="col-left">
+      <div class="slide-label">13 · Risks & Tradeoffs</div>
+      <div class="slide-context">
+        <p>This trades short-term per-order revenue for long-term retention. Each risk is real — and bounded.</p>
+        <p>The program is opt-in, pilot-scoped, and tier mechanics are invisible to users — limiting PR exposure.</p>
+        <p>The biggest risk is <strong>not running the pilot</strong> and continuing to lose nearby users silently.</p>
+      </div>
+    </div>
+    <div class="col-right">
+      <div class="slide-label">Known risks + mitigations</div>
+      <table class="mini-table">
+        <tr><th>Risk</th><th>Mitigation</th></tr>
+        <tr>
+          <td><strong>Restaurants game pricing</strong> — inflate after enrolment</td>
+          <td class="green">Auto-alert on >10% deviation. Immediate badge removal.</td>
+        </tr>
+        <tr>
+          <td><strong>Users discover price differences</strong> across accounts</td>
+          <td class="green">Never expose tier logic. Framing: "local pricing reflects actual menu" — same as offline variation.</td>
+        </tr>
+        <tr>
+          <td><strong>Commission drop not offset</strong> by volume</td>
+          <td class="green">Exit SLA: if LPP orders &lt;20% of total in 4 weeks, exit program.</td>
+        </tr>
+        <tr>
+          <td><strong>Contract complexity</strong> — requires renegotiation</td>
+          <td class="green">Side-letter for pilot only. No system changes. Legal: 2 weeks.</td>
+        </tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- ═══ SLIDE 14 — COMPETITIVE MOAT ═══ -->
+  <div class="slide" data-index="13">
+    <div class="col-left">
+      <div class="slide-label">14 · Competitive Moat</div>
+      <div class="slide-context">
+        <p>Swiggy can see this product decision. What they cannot replicate quickly: validated menu data, renegotiated restaurant contracts, and a trust brand.</p>
+        <p>Each of those compounds. Restaurant partners with LPP agreements are stickier — churning to Swiggy means losing their badge and renegotiating from scratch.</p>
+      </div>
+    </div>
+    <div class="col-right">
+      <div class="slide-label">Why Swiggy can't copy this in 90 days</div>
+      <div class="slide-headline" style="font-size:30px;"><em>Verified menu data</em><br>is a dataset<br>no competitor has.</div>
+      <div class="phase-list" style="margin-top:14px;">
+        <div class="phase-item">
+          <div class="phase-dot" style="background:var(--grn);">M1</div>
+          <div class="phase-text"><strong>Month 1–3:</strong> First-mover trust UX. Visible in market.</div>
+        </div>
+        <div class="phase-item">
+          <div class="phase-dot" style="background:var(--grn);">M6</div>
+          <div class="phase-text"><strong>Month 4–12:</strong> Validated menu database → proprietary price intelligence asset.</div>
+        </div>
+        <div class="phase-item">
+          <div class="phase-dot" style="background:var(--grn);">Y2</div>
+          <div class="phase-text"><strong>Year 2+:</strong> LPP partners face high switching cost. Trust brand makes nearby users Zomato-first by default.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ SLIDE 15 — CLOSING ═══ -->
+  <div class="slide" data-index="14">
+    <div class="col-left">
+      <div class="slide-label">15 · The Ask</div>
+      <div class="slide-context">
+        <p>This started as a simple observation: I recognised an inflated price on Zomato near a restaurant I know. I left. So did people around me.</p>
+        <p>That moment of recognition is where the product is failing — not at delivery, not at discovery, but at the exact moment a user is ready to pay.</p>
+        <p style="margin-top:18px; font-size:13px; color:var(--ink3);">Navodya · Aspiring Product Manager<br>B.Tech CS, GGSIPU 2026<br>Open to APM / PM opportunities</p>
+      </div>
+    </div>
+    <div class="col-right">
+      <div class="slide-label">The one-line framing</div>
+      <div class="slide-headline">This is an <em>incentive problem</em><br>dressed as a UX problem.<br>Fix the incentive.<br>The order completes.</div>
+      <div class="card green" style="margin-top:14px;">
+        <div class="card-label">What success looks like</div>
+        <div class="card-body">
+          <strong>+8 pp</strong> checkout completion rate (Tier 1) vs control<br>
+          <strong>+10%</strong> 30-day reorder rate for LPP users<br>
+          <strong>&lt;5%</strong> restaurant churn from pilot<br>
+          <strong>~1 month</strong> payback on commission reduction
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-body"><strong>The ask: Run an 8-week pilot.</strong> 30 restaurants. 2 localities. ~3 days engineering. If checkout completion lifts — the data makes the case for scale.</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div id="nav">
+  <button class="nav-btn" id="prev-btn" disabled>&#8592;</button>
+  <div id="dots"></div>
+  <div id="slide-counter">1 / 15</div>
+  <button class="nav-btn" id="next-btn">&#8594;</button>
+</div>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  const dotsContainer = document.getElementById('dots');
+  const counter = document.getElementById('slide-counter');
+  const prevBtn = document.getElementById('prev-btn');
+  const nextBtn = document.getElementById('next-btn');
+  const progress = document.getElementById('progress');
+  const total = slides.length;
+  let current = 0;
+  let isAnimating = false;
+
+  slides.forEach((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i === 0 ? ' active' : '');
+    d.addEventListener('click', () => goTo(i));
+    dotsContainer.appendChild(d);
+  });
+
+  function goTo(idx) {
+    if (isAnimating || idx === current || idx < 0 || idx >= total) return;
+    isAnimating = true;
+    const prev = current;
+    current = idx;
+    slides[prev].classList.remove('active');
+    slides[prev].classList.add('exit-left');
+    setTimeout(() => slides[prev].classList.remove('exit-left'), 520);
+    slides[current].classList.add('active');
+    updateUI();
+    setTimeout(() => { isAnimating = false; }, 520);
+  }
+
+  function updateUI() {
+    dotsContainer.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('active', i === current));
+    counter.textContent = `${current + 1} / ${total}`;
+    prevBtn.disabled = current === 0;
+    nextBtn.disabled = current === total - 1;
+    progress.style.width = `${((current + 1) / total) * 100}%`;
+  }
+
+  prevBtn.addEventListener('click', () => goTo(current - 1));
+  nextBtn.addEventListener('click', () => goTo(current + 1));
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') goTo(current + 1);
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') goTo(current - 1);
+  });
+
+  let touchStartX = 0;
+  document.addEventListener('touchstart', e => { touchStartX = e.touches[0].clientX; });
+  document.addEventListener('touchend', e => {
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    if (Math.abs(dx) > 50) dx < 0 ? goTo(current + 1) : goTo(current - 1);
+  });
+
+  updateUI();
+</script>
+</body>
+</html>
